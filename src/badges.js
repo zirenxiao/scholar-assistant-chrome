@@ -6,7 +6,7 @@ SA.badges = (() => {
   // Lives in the page (not the panel's shadow root), so every class is prefixed.
   const STYLE = `
     #gsc_a_b tr.sa-row-first > td { background-color: #eef4fd; }
-    .sa-self { font-weight: bold; color: #222; }
+    .sa-self { font-weight: bold; text-decoration: underline; color: #222; }
     .sa-row-badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
     .sa-search-badges { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 4px; }
     .sa-rb {

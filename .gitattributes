@@ -1,2 +1,15 @@
 * text=auto eol=lf
 *.png binary
+
+# Not part of the Chrome Web Store package (node tools/package.js).
+# The extension loads index/, never the source CSVs in data/.
+/data/ export-ignore
+/docs/ export-ignore
+/store/ export-ignore
+/test/ export-ignore
+/tools/ export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/README.md export-ignore
+/README.en.md export-ignore
+/PRIVACY.md export-ignore

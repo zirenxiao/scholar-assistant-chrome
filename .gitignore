@@ -9,3 +9,6 @@ desktop.ini
 .claude/
 node_modules/
 *.log
+
+# Build output
+dist/

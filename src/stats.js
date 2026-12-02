@@ -42,16 +42,25 @@ SA.stats = (() => {
     return keys;
   }
 
+  // The owner's byline names as the user typed them; several variants are separated by commas
+  // or semicolons ("J Smith, M Smith"), since a single byline name never contains one.
+  function selfNameKeys(override) {
+    return [...new Set(String(override || '').split(/[,;，；、]/).map(authorKey).filter(Boolean))];
+  }
+
   // Picks the author keys that represent the profile owner across the paper list.
-  // Returns { primary, alternates }: the owner's usual byline form, plus other name orders
-  // (e.g. "h geoffrey") that are only trusted on papers where the primary form is absent,
-  // because for many names the reversed form is a different person ("Y Liu" vs "L Yang").
+  // Returns { primary, own, alternates }: the owner's usual byline form; every form known to be the
+  // owner (several when the user lists name variants); and other name orders (e.g. "h geoffrey") that
+  // are only trusted on papers where no own form appears, because for many names the reversed form
+  // is a different person ("Y Liu" vs "L Yang").
   function detectSelfKeys(papers, profileName, override) {
-    if (override && authorKey(override)) return { primary: authorKey(override), alternates: new Set() };
+    const given = selfNameKeys(override);
+    if (given.length) return { primary: given[0], own: new Set(given), alternates: new Set() };
+    const only = (k) => ({ primary: k, own: new Set(k ? [k] : []), alternates: new Set() });
     const freq = new Map();
     // Names without Latin letters have an empty key; they must not merge into one "author".
     papers.forEach((p) => new Set(p.authors.keys.filter(Boolean)).forEach((k) => freq.set(k, (freq.get(k) || 0) + 1)));
-    if (!freq.size) return { primary: '', alternates: new Set() };
+    if (!freq.size) return only('');
     const candidates = candidateSelfKeys(profileName);
     let best = '', bestN = 0, top = '', topN = 0;
     for (const [k, n] of freq) {
@@ -59,9 +68,9 @@ SA.stats = (() => {
       if (candidates.has(k) && n > bestN) { best = k; bestN = n; }
     }
     // The owner appears on most papers; if the name match is weak, trust frequency.
-    if (!best || bestN < 0.3 * topN) return { primary: top, alternates: new Set() };
+    if (!best || bestN < 0.3 * topN) return only(top);
     candidates.delete(best);
-    return { primary: best, alternates: candidates };
+    return { ...only(best), alternates: candidates };
   }
 
   // Strips volume/issue/pages from Scholar's venue string.
@@ -190,7 +199,9 @@ SA.stats = (() => {
     papers.forEach((p) => {
       const { keys, truncated } = p.authors;
       const n = keys.length;
-      let idx = selfKeys.primary ? keys.indexOf(selfKeys.primary) : -1;
+      // Own forms are tried in the order given, so the main one wins if a byline has two of them.
+      let idx = -1;
+      for (const k of selfKeys.own) if (idx < 0) idx = keys.indexOf(k);
       if (idx < 0) idx = keys.findIndex((k) => k && selfKeys.alternates.has(k));
       let pos;
       if (idx < 0) pos = truncated ? 'hidden' : 'unmatched';
@@ -199,11 +210,15 @@ SA.stats = (() => {
       else pos = 'middle';
       p.position = pos;
       p.selfIndex = idx;
-      // A trailing "*" on the owner's name ("Z Xiao*") marks the corresponding author.
+      // A trailing "*" on the owner's name ("J Doe*") marks the corresponding author.
       p.corresponding = idx >= 0 && /\*\s*$/.test(p.authors.names[idx]);
       groups[pos].push(p);
       if (idx >= 0) positions.push(idx + 1);
     });
+    // Papers matched by each of the owner's name forms (alternates only when used), so the user can check them.
+    const countOf = (key) => papers.filter((p) => p.selfIndex >= 0 && p.authors.keys[p.selfIndex] === key).length;
+    const ownCounts = [...selfKeys.own].map((key) => ({ key, count: countOf(key) }))
+      .concat([...selfKeys.alternates].map((key) => ({ key, count: countOf(key) })).filter((x) => x.count));
     const summarize = (ps) => ({ count: ps.length, citations: sum(ps.map((p) => p.citations)), h: hIndex(ps.map((p) => p.citations).sort((a, b) => b - a)) });
     const complete = papers.filter((p) => !p.authors.truncated && p.authors.keys.length);
     const sizes = complete.map((p) => p.authors.keys.length);
@@ -216,6 +231,7 @@ SA.stats = (() => {
       medianAuthors: median(sizes),
       truncatedCount: papers.length - complete.length,
       positionDist,
+      ownCounts,
     };
   }
 
@@ -251,7 +267,7 @@ SA.stats = (() => {
 
   function coauthors(papers, selfKeys, topN = 20) {
     const byKey = new Map();
-    const isSelf = (p, k, i) => i === p.selfIndex || k === selfKeys.primary;
+    const isSelf = (p, k, i) => i === p.selfIndex || selfKeys.own.has(k);
     papers.forEach((p) => {
       const seen = new Set();
       p.authors.keys.forEach((k, i) => {
@@ -347,7 +363,7 @@ SA.stats = (() => {
     };
   }
 
-  return { analyze, normName, authorKey, parseAuthors, candidateSelfKeys, detectSelfKeys, normVenue, venueType, hIndex, gIndex, rankingStats };
+  return { analyze, normName, authorKey, parseAuthors, selfNameKeys, candidateSelfKeys, detectSelfKeys, normVenue, venueType, hIndex, gIndex, rankingStats };
 })();
 
 if (typeof module !== 'undefined') module.exports = SA.stats;

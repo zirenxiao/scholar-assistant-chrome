@@ -34,7 +34,8 @@ Scholar Assistant 是一个 Google Scholar（谷歌学术）学者主页统计�
 每个名单都会统计各等级论文数、引用数、一作/通讯篇数、期刊/会议构成；JCR 还给出平均影响因子。收录论文列表可按等级、Top、预警筛选。
 
 【三、左侧文章列表标注】
-• 一作、通讯作者论文整行高亮，并显示“一作”“通讯”标签，学者本人姓名加粗
+• 每篇论文作者列表中学者本人姓名加粗并加下划线
+• 一作、通讯作者论文整行高亮，并显示“一作”“通讯”标签
 • 每篇论文显示命中的等级标签，例如 CCF-A、中科院-1区 Top、JCR-Q1 · IF 9.1、新锐-2区
 • 最高等级加粗显示，预警期刊以红色标出
 • 点击“Show more”新加载的论文也会自动标注
@@ -67,7 +68,7 @@ Scholar Assistant 是一个 Google Scholar（谷歌学术）学者主页统计�
 2. 插件自动加载全部论文（每次 100 篇，约每秒一次），完成后显示统计并标注文章列表。
 3. 在“排名名单”页切换要查看的名单；点击工具栏中的插件图标，设置启用哪些名单、显示哪些标注。
 4. 在 Google Scholar 搜索论文时，搜索结果下方会自动显示期刊/会议排名。
-5. 如果学者本人署名识别不准，可在“概览”页底部手动修改（如 “J Smith”），按回车重新统计。
+5. 如果学者本人署名识别不准，可在“概览”页底部手动修改（如 “J Smith”），按回车重新统计；曾用多个署名（如中间名、婚后改姓）时用逗号分隔一并填写（如 “J Smith, M Smith”），插件会显示每个署名匹配到的论文数。
 
 支持 scholar.google.com 及 .com.hk、.co.uk、.de、.co.jp、.cn 等常用国家/地区域名。
 
@@ -75,7 +76,7 @@ Scholar Assistant 是一个 Google Scholar（谷歌学术）学者主页统计�
 ■ 统计口径
 ━━━━━━━━━━━━━━━━━━━━
 • 独立作者的论文计为第一作者。
-• 作者名后带 * 的视为通讯作者（例如 Z Xiao*，可在 Scholar 中编辑论文作者添加）。
+• 作者名后带 * 的视为通讯作者（例如 J Doe*，可在 Scholar 中编辑论文作者添加）。
 • Scholar 会把较长的作者列表截断为 “...”，这些论文无法判断末位作者，也不计入平均作者数。
 • 期刊/会议匹配依据 Scholar 显示的发表源名称（全称、缩写、截断名称），Workshop、Findings 等附属出版物不计入；极少数写法特殊的名称可能漏匹配或误匹配。
 • 如果加载过程中 Google 弹出人机验证，插件会提示，并先显示已加载部分的统计。
@@ -132,7 +133,8 @@ Five built-in lists, matched to every paper automatically:
 For each list: papers per tier, their citations, first/corresponding-author counts and journal/conference split; mean impact factor for JCR. The list of ranked papers can be filtered by tier, Top or warning.
 
 [3] Marks in the article list
-• First-author and corresponding-author papers are highlighted with "1st author" / "Corresponding" badges, and the researcher's name is shown in bold
+• The researcher's name is shown in bold and underlined in every paper's author list
+• First-author and corresponding-author papers are highlighted with "1st author" / "Corresponding" badges
 • Every paper shows a badge per matching list, e.g. CCF-A, CAS-Zone 1 Top, JCR-Q1 · IF 9.1, XR-Zone 2
 • Top tiers are emphasized and warning-list journals are shown in red
 • Papers loaded with "Show more" are marked automatically
@@ -165,7 +167,7 @@ Switch between 中文 and English in the settings popup or the section header; d
 2. The extension loads all publications (100 per request, about one request per second), then shows the statistics and marks the article list.
 3. In the Rankings tab, choose which list to view; click the extension icon in the toolbar to choose which lists are enabled and what to mark.
 4. When you search on Google Scholar, venue rankings appear under the results automatically.
-5. If the researcher's own byline name is detected incorrectly, correct it at the bottom of the Overview tab (e.g. "J Smith") and press Enter.
+5. If the researcher's own byline name is detected incorrectly, correct it at the bottom of the Overview tab (e.g. "J Smith") and press Enter. If they have published under several names (a middle name, a changed surname), list them all separated by commas (e.g. "J Smith, M Smith"); the number of papers matched by each name is shown.
 
 Works on scholar.google.com and Scholar's country domains such as .co.uk, .de, .co.jp, .com.hk and .cn.
 
@@ -173,7 +175,7 @@ Works on scholar.google.com and Scholar's country domains such as .co.uk, .de, .
 ■ HOW THINGS ARE COUNTED
 ━━━━━━━━━━━━━━━━━━━━
 • Sole-authored papers count as first-author papers.
-• A name ending in * (e.g. Z Xiao*) marks the corresponding author; you can add it by editing a paper's authors in Scholar.
+• A name ending in * (e.g. J Doe*) marks the corresponding author; you can add it by editing a paper's authors in Scholar.
 • Scholar truncates long author lists with "..."; for those papers the last author cannot be determined and they are left out of team-size statistics.
 • Venues are matched from the name Scholar shows (full name, abbreviation or truncated name). Workshops, Findings and other satellite venues are not counted. A few unusual venue strings may be missed or mismatched.
 • If Google shows a CAPTCHA while loading, the extension says so and shows statistics for the papers loaded so far.

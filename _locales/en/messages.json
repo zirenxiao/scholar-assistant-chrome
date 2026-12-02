@@ -1,10 +1,10 @@
 {
   "extName": {
-    "message": "Scholar Assistant: Google Scholar Stats",
-    "description": "Extension name shown in Chrome and the Web Store."
+    "message": "Scholar Assistant: Google Scholar h-index, Citations & Journal Rankings",
+    "description": "Extension name shown in Chrome and the Web Store (max 75 characters; searched by the Web Store)."
   },
   "extDescription": {
-    "message": "Google Scholar profile analytics: h-index, citations, first/corresponding author, co-authors, CCF/JCR/CAS journal rankings.",
+    "message": "Google Scholar profile stats: h-index, citations, first/corresponding author, and CCF, JCR quartile, impact factor, CAS rankings.",
     "description": "Extension description shown in Chrome and the Web Store (max 132 characters)."
   }
 }

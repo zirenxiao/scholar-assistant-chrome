@@ -16,8 +16,9 @@ SA.rankings = (() => {
     'basel']); // MDPI titles carry '-Basel' in JCR-style lists ('APPLIED SCIENCES-BASEL')
   // Edition numbers spelled out: "twelfth", "thirtieth", "twenty-first".
   const ORDINAL = /^(\d+(st|nd|rd|th)?|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|\w+teenth|\w+ieth|twenty|thirty|forty|fifty|sixty)$/;
-  // Satellite events that must never be credited as the main venue.
-  const SATELLITE = /\b(workshops?|findings|companion|extended abstracts|adjunct|posters?|demos?|doctoral|tutorials?|student research|newsletter|explorations|sigmod record|notes)\b/i;
+  // Satellite events that must never be credited as the main venue. Such a venue still matches a listed
+  // venue of exactly its own name ("IEEE Communications Surveys & Tutorials", "Mathematical Notes").
+  const SATELLITE = /\b(workshops?|findings|companion|extended abstracts|adjunct|posters?|demos?|doctoral|tutorials?|student (research|abstracts?)|newsletter|explorations|sigmod record|notes)\b/i;
   // A venue that says it is a conference must not be credited to a journal of the same name
   // ("International Conference on Machine Learning" vs the journal "Machine Learning").
   const CONF_SIGNAL = /\b(conference|symposium|workshop|congress|colloquium)\b/i;
@@ -56,6 +57,8 @@ SA.rankings = (() => {
       .filter((t) => t && !STOP.has(t) && !ORDINAL.test(t));
   }
 
+  // Prefix of index keys for journal titles without their subtitle; these keys match exactly only.
+  const TITLE = '^';
   const keyOf = (toks) => [...new Set(toks)].sort().join(' ');
   // Full name including stopwords, for names made only of stopwords ("Proceedings of the IEEE").
   const fullKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -214,12 +217,47 @@ SA.rankings = (() => {
       for (const [aliasKey, e] of aliases) put(aliasKey, meta.id, e);
     }
 
+    // Official journal names often carry a subtitle after a hyphen ("Future Generation Computer Systems-The
+    // International Journal of eScience") that Scholar leaves out, so each part before a hyphen is
+    // indexed too (under TITLE + key), unless it is shared by several venues ("...Photobiology A-Chemistry")
+    // or names another journal. A list that has both names shows they differ ("BIOCHEMISTRY" and
+    // "BIOCHEMISTRY-MOSCOW"); a short name only in other lists is taken as the same journal (CCF "Cluster
+    // Computing") unless it is a single word ("META" vs "Meta-Radiology").
+    // Title keys match exactly only: in fuzzy matching they would take venues with more words
+    // ("Baltic Journal of Art History" vs "Journal of Art History-Sanat Tarihi Yilligi").
+    const listNames = new Map(lists.map((l) => [l.meta.id, new Set(l.entries.map((e) => e.name.toLowerCase()))]));
+    const namesOther = (key, name) => Object.entries(records.get(key) || {}).some(([listId, rows]) =>
+      rows.some((row) => row[1] === TYPE_CODE.journal && row[2].toLowerCase() !== name)
+      && (listNames.get(listId).has(name) || keyTokens(key).length < 2));
+    const titles = new Map(); // title key -> { names, uses: [[listId, entry]] }
+    for (const { meta, entries } of lists) {
+      // Conference names hyphenate words, not subtitles ("ACM SIGPLAN-SIGACT Symposium").
+      for (const e of entries.filter((x) => x.type === 'journal')) {
+        const parts = e.name.split(/(?<=[A-Za-z)])-(?=[A-Za-z])/);
+        for (let i = 1; i < parts.length; i++) {
+          const title = parts.slice(0, i).join('-');
+          // A series letter ("...Society of America A-Optics") names one part, not the whole series.
+          if (/\b[A-Za-z]$/.test(title)) continue;
+          const key = venueKey(title);
+          if (key.startsWith('=') || namesOther(key, e.name.toLowerCase())) continue;
+          const t = titles.get(key) || { names: new Set(), uses: [] };
+          t.names.add(e.name.toLowerCase());
+          t.uses.push([meta.id, e]);
+          titles.set(key, t);
+        }
+      }
+    }
+    for (const [key, { names, uses }] of titles) {
+      if (names.size === 1) uses.forEach(([listId, e]) => put(TITLE + key, listId, e));
+    }
+
     // Postings: each key under each of its words, except words so common (e.g. "journal") that
     // their posting list would be huge. A key made only of common words is indexed under all of them.
+    const fuzzyKeys = [...records.keys()].filter((k) => !k.startsWith(TITLE));
     const df = new Map();
-    for (const key of records.keys()) for (const t of keyTokens(key)) df.set(t, (df.get(t) || 0) + 1);
+    for (const key of fuzzyKeys) for (const t of keyTokens(key)) df.set(t, (df.get(t) || 0) + 1);
     const postings = new Map();
-    for (const key of records.keys()) {
+    for (const key of fuzzyKeys) {
       const toks = keyTokens(key);
       const rare = toks.filter((t) => df.get(t) <= maxPosting);
       for (const t of rare.length ? rare : toks) {
@@ -305,8 +343,18 @@ SA.rankings = (() => {
         .map((w) => w.toLowerCase());
     }
 
-    function prepare(raw, type) {
-      if (!raw || NEVER_RANKED.has(type) || SATELLITE.test(raw) || /^arxiv/i.test(raw)) return null;
+    // Organizer acronyms ahead of "Conference"/"Symposium" ("EAI International Conference on …",
+    // "IAPR …", "SIAM …") that are not themselves a listed abbreviation; listed names often omit them.
+    function orgWords(text, abbr) {
+      const m = CONF_SIGNAL.exec(text);
+      if (!m || text === text.toUpperCase()) return [];
+      return (text.slice(0, m.index).match(/\b[A-Z]{2,6}\b/g) || [])
+        .map((w) => w.toLowerCase())
+        .filter((w) => !STOP.has(w) && !abbr[w]);
+    }
+
+    function prepare(raw, type, abbr) {
+      if (!raw || NEVER_RANKED.has(type) || /^arxiv/i.test(raw)) return null;
       let { text, truncated } = cleanVenue(raw);
       // "ACM Transactions on Graphics (TOG)": the parenthesised abbreviation is a strong signal.
       const paren = /\(([A-Z][A-Za-z0-9&-]{1,15})\)/.exec(text);
@@ -316,9 +364,12 @@ SA.rankings = (() => {
       // "Proceedings of the IEEE …" is a cut-off conference name, not the journal Proceedings of the IEEE:
       // a truncated name with no significant words left cannot be identified.
       if (!vt.size && truncated && !paren) return null;
+      const conf = CONF_SIGNAL.test(raw);
       return {
-        raw, type, truncated, vt,
-        conf: CONF_SIGNAL.test(raw),
+        raw, type, truncated, vt, conf,
+        satellite: SATELLITE.test(raw),
+        org: conf ? orgWords(text, abbr) : [],
+        skip: [], // the org words no listed name contains; set once word postings are loaded
         paren: paren ? paren[1].toLowerCase() : null,
         key: vt.size ? keyOf(vt) : `=${fullKey(text)}`,
         full: fullKey(text),
@@ -328,14 +379,16 @@ SA.rankings = (() => {
 
     // Fuzzy score of a candidate key against the venue's words: one name's words must contain
     // the other's; a truncated venue only shows a prefix, so it may cover part of a name.
+    // Organizer acronyms that no listed name contains are left out of the venue's words.
     function fuzzyScore(key, v) {
       const kt = keyTokens(key);
       if (!kt.length) return 0;
       let inter = 0;
       for (const t of kt) if (v.vt.has(t)) inter++;
-      const jac = inter / (kt.length + v.vt.size - inter);
+      const n = v.vt.size - v.skip.length;
+      const jac = inter / (kt.length + n - inter);
       if (inter === kt.length && jac >= MIN_SCORE) return jac;
-      if (v.truncated && inter === v.vt.size && inter / kt.length >= (v.vt.size >= 3 ? 0.3 : 0.6)) return inter / kt.length;
+      if (v.truncated && inter === n && inter / kt.length >= (n >= 3 ? 0.3 : 0.6)) return inter / kt.length;
       return 0;
     }
 
@@ -345,14 +398,14 @@ SA.rankings = (() => {
       const lists = meta.lists;
       const prepared = new Map();
       for (const { raw, type } of venues) {
-        if (!prepared.has(raw)) prepared.set(raw, prepare(raw, type));
+        if (!prepared.has(raw)) prepared.set(raw, prepare(raw, type, abbr));
       }
       const vs = [...prepared.values()].filter(Boolean);
 
       // Stage 1: exact keys and abbreviations.
       const wanted = new Set();
       for (const v of vs) {
-        wanted.add(v.key);
+        wanted.add(v.key).add(TITLE + v.key);
         for (const a of [v.paren, ...v.words]) (abbr[a] || []).forEach((k) => wanted.add(k));
       }
       const records = await getAll('r', wanted);
@@ -371,19 +424,21 @@ SA.rankings = (() => {
       for (const v of vs) {
         const hits = {};
         for (const list of lists) {
-          let hit = v.paren ? prefer(entriesFor(abbr[v.paren] || [], list, v.paren), v.type, v.conf) : null;
+          let hit = v.paren && !v.satellite ? prefer(entriesFor(abbr[v.paren] || [], list, v.paren), v.type, v.conf) : null;
           // The exact full name beats a mere same-words key ("Pattern Recognition" vs ICPR).
           const sameKey = entriesFor([v.key], list);
           hit = hit || prefer(sameKey.filter((e) => fullKey(e.name) === v.full), v.type, v.conf);
           hit = hit || prefer(sameKey, v.type, v.conf);
-          for (const w of v.words) {
+          // "Future Generation Computer Systems" is listed with its subtitle ("...-The International Journal of eScience").
+          hit = hit || prefer(entriesFor([TITLE + v.key], list), v.type, v.conf);
+          for (const w of v.satellite ? [] : v.words) {
             if (hit) break;
             hit = prefer(entriesFor(abbr[w] || [], list, w), v.type, v.conf);
           }
           if (hit) hits[list.id] = hit;
         }
         result.set(v.raw, hits);
-        if (lists.some((l) => !l.strict && !hits[l.id]) && v.vt.size) pending.push(v);
+        if (lists.some((l) => !l.strict && !hits[l.id]) && v.vt.size && !v.satellite) pending.push(v);
       }
 
       // Stage 2: fuzzy matching through word postings, for lists that allow it.
@@ -391,6 +446,14 @@ SA.rankings = (() => {
         const words = new Set();
         pending.forEach((v) => v.vt.forEach((t) => words.add(t)));
         const postings = await getAll('t', words);
+        // "EAI International Conference on X" is listed as "International Conference on X": an organizer
+        // acronym no listed conference name contains is left out ("EAI" does name some journals).
+        const orgKeys = new Set();
+        pending.forEach((v) => v.org.forEach((t) => (postings.get(t) || []).forEach((k) => orgKeys.add(k))));
+        (await getAll('r', [...orgKeys].filter((k) => !records.has(k)))).forEach((rec, k) => records.set(k, rec));
+        const namesConference = (t) => (postings.get(t) || []).some((k) =>
+          Object.values(records.get(k) || {}).some((rows) => rows.some((row) => row[1] === TYPE_CODE.conference)));
+        pending.forEach((v) => { v.skip = v.org.filter((t) => !namesConference(t)); });
         const scored = pending.map((v) => {
           const cands = new Map();
           v.vt.forEach((t) => (postings.get(t) || []).forEach((k) => {

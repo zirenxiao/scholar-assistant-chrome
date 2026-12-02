@@ -14,7 +14,7 @@ SA.rowMarks = (() => {
 
   const { badge, rankBadges } = SA.badges; // shared with the search-results marks
 
-  // Bold the owner's name in the byline; the original text is kept to undo it on re-render.
+  // Bold and underline the owner's name in the byline; the original text is kept to undo it on re-render.
   function markSelf(authorsEl, selfIndex) {
     if (!authorsEl.dataset.saOrig) authorsEl.dataset.saOrig = authorsEl.textContent;
     const names = authorsEl.dataset.saOrig.split(', ');
@@ -42,16 +42,14 @@ SA.rowMarks = (() => {
 
     const inf = info.get(idOf(link.getAttribute('href') || link.getAttribute('data-href') || ''));
     if (!inf) return;
-    // First and corresponding authorship are marked the same way.
+    // The owner's name is marked on every paper; first and corresponding authorship also tint the row.
+    if (authorsEl) markSelf(authorsEl, inf.selfIndex);
     const badges = [];
     const first = settings.first && inf.position === 'first';
     const corresponding = settings.corresponding !== false && inf.corresponding;
     if (first) badges.push(badge(labels.first, 'sa-rb-first'));
     if (corresponding) badges.push(badge(labels.corresponding, 'sa-rb-first'));
-    if (first || corresponding) {
-      tr.classList.add('sa-row-first');
-      if (authorsEl) markSelf(authorsEl, inf.selfIndex);
-    }
+    if (first || corresponding) tr.classList.add('sa-row-first');
     inf.ranks.filter(({ rk }) => settings.lists[rk.id] !== false).forEach((r) => badges.push(...rankBadges(r)));
     if (!badges.length) return;
     const box = document.createElement('div');

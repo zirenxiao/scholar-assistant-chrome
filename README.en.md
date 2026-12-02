@@ -21,11 +21,12 @@ application, or checking where a scholar publishes.
 ## Features
 
 - **Overview**: papers and citations, then authorship — first / last / corresponding author counts with
-  their citations and h-index (sole-authored papers count as first author; a name ending in `*`, e.g. `Z Xiao*`,
+  their citations and h-index (sole-authored papers count as first author; a name ending in `*`, e.g. `J Doe*`,
   marks the corresponding author) and mean/median team size — then one tile per ranking list, h / g / i10 / e-index,
   m-quotient, academic age, mean/median citations, uncited papers, h-core share, last-5-year output and citations,
   year-over-year citation growth. Charts: citations per year, papers per year, papers by citation count, byline
-  position. The owner's byline name is auto-detected and can be corrected at the bottom of the tab.
+  position. The owner's byline name is auto-detected and can be corrected at the bottom of the tab; several name
+  variants can be listed with commas (e.g. `J Smith, M Smith`), and the papers matched by each are shown.
 - **Venues**: publication types (journal, conference, preprint, patent, …) and top venues with citations.
 - **Co-authors**: distinct and repeat co-authors, co-authored share, top co-authors.
 - **Rankings**: for each ranking list, papers per tier with their citations and first/corresponding-author
@@ -40,8 +41,9 @@ application, or checking where a scholar publishes.
   | JCR 2025 | `JCR2025-UTF8.csv` | Q1–Q4 (best across categories) | impact factor |
   | XR Journal Ranking 2026 (新锐期刊分区) | `XR2026-UTF8.csv` | Zone 1–4 (大类新锐分区) | Top, warning marks |
 
-- **Article list marks**: rows of Scholar's own article list are marked too. First-author and corresponding-author
-  papers get a tinted background, a "1st author" / "Corresponding" badge and the scholar's name in bold, and each
+- **Article list marks**: rows of Scholar's own article list are marked too. The scholar's name is bold and underlined
+  in every byline, first-author and corresponding-author papers get a tinted background and a "1st author" /
+  "Corresponding" badge, and each
   paper gets a badge per matching ranking list (e.g. `CCF-A`, `CAS-Zone 1 Top`, `JCR-Q1 · IF 9.1`; top tiers are
   emphasized, warnings are red). Rows added by "Show more" are marked as they appear.
 - **Rankings in search results**: on Google Scholar search pages (`/scholar?q=...`), each result shows its venue's
@@ -147,3 +149,5 @@ On `test/harness.html`, URL parameters `lang=zh|en`, `tab=<index>`, `list=<ranki
 are taken with headless Chrome/Edge, e.g.
 `msedge --headless=new --force-device-scale-factor=2 --window-size=1200,1080 --virtual-time-budget=10000 --screenshot=out.png "http://localhost:8766/test/harness.html?lang=en&tab=3&list=jcr2025"`.
 `src/stats.js` and `src/rankings.js` have no DOM dependencies and can be `require`d from Node.
+
+To publish to the Chrome Web Store, commit, then run `node tools/package.js` (or `node tools/package.js v0.2.0` for a tag) to build `dist/scholar-assistant-v<version>.zip`. It contains only committed files and leaves out everything marked `export-ignore` in `.gitattributes` (`data/`, `docs/`, `store/`, `test/`, `tools/`, READMEs).

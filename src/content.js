@@ -163,9 +163,11 @@
     ];
   }
 
-  // Lets the user correct the auto-detected byline name (e.g. "J Smith"); Enter re-runs the analysis.
+  // Lets the user correct the auto-detected byline name, or list several variants ("J Smith, M Smith");
+  // Enter re-runs the analysis. Shows how many papers each variant matched.
   function selfNameField(r) {
-    const input = el('input', { class: 'sa-input', type: 'text', value: state.selfOverride || r.selfKey.replace(/\b\w/g, (c) => c.toUpperCase()), spellcheck: 'false' });
+    const cap = (k) => k.replace(/\b\w/g, (c) => c.toUpperCase());
+    const input = el('input', { class: 'sa-input', type: 'text', value: state.selfOverride || cap(r.selfKey), spellcheck: 'false' });
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       state.selfOverride = input.value.trim();
@@ -173,7 +175,9 @@
       analyze();
     });
     const field = el('label', { class: 'sa-field' });
+    const counts = r.authorship.ownCounts.map(({ key, count }) => t('selfNameCount', { name: cap(key), n: count })).join(' · ');
     field.append(input, el('span', { class: 'sa-field-hint', text: t('selfNameHint') }));
+    if (counts) field.append(el('span', { class: 'sa-field-hint', text: t('selfNameMatched', { list: counts }) }));
     return field;
   }
 
